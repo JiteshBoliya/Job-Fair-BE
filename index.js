@@ -15,6 +15,11 @@ app.use(bodyParser.json());
 app.use("/api/students", studentRoutes);
 app.use("/api/companies", companyRoutes);
 
+// Health check
+app.get("/", (req, res) => {
+  res.status(200).send("Job Fair Backend Running 🚀");
+});
+
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
