@@ -67,4 +67,24 @@ router.post("/register-student", upload.single("resume"), async (req, res) => {
   }
 });
 
+// Get all students
+router.get("/get-students", async (req, res) => {
+  try {
+    const snapshot = await db.collection("students").get();
+
+    const students = snapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+
+    res.status(200).json({
+      count: students.length,
+      data: students
+    });
+
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 module.exports = router;
