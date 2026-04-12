@@ -1,12 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../config/firebase");
-const multer = require("multer");
-const path = require("path");
-const fs = require("fs");
-
-// Store file locally (temp)
-const upload = multer({ dest: "uploads/" });
+const upload = require("../middlewares/uploadResume");
 
 // Register Student
 router.post("/register-student", upload.single("resume"), async (req, res) => {
@@ -22,27 +17,42 @@ router.post("/register-student", upload.single("resume"), async (req, res) => {
       interestedTechnologies
     } = req.body;
 
-    // Validation
-    if (!fullName || !email || !enrollmentNo) {
+    if (!enrollmentNo || !fullName || !email) {
       return res.status(400).json({
         message: "Enrollment No, Full Name and Email are required"
       });
     }
 
-    let resumeUrl = null;
+    // 🔍 Check if student already exists
+    const snapshot = await db.collection("students")
+      .where("email", "==", email)
+      .get();
 
-    // If resume uploaded
-    if (req.file) {
-      const filePath = req.file.path;
-
-      // For now just store local path (can upgrade to Firebase Storage later)
-      resumeUrl = filePath;
+    if (!snapshot.empty) {
+      return res.status(400).json({
+        message: "Student already exists with this email"
+      });
     }
 
-    const studentRef = db.collection("students").doc();
+    let resumeUrl = null;
+    if (req.file) {
+      resumeUrl = req.file.path;
+    } else {
+      return res.status(400).json({
+        message: "Resume is required"
+      });
+    }
 
-    await studentRef.set({
-      id: studentRef.id,
+    let techArray = [];
+    if (interestedTechnologies) {
+      try {
+        techArray = JSON.parse(interestedTechnologies);
+      } catch {
+        techArray = [];
+      }
+    }
+
+    const studentData = {
       enrollmentNo,
       fullName,
       email,
@@ -50,19 +60,22 @@ router.post("/register-student", upload.single("resume"), async (req, res) => {
       collegeName,
       universityName,
       contactNumber,
-      interestedTechnologies: interestedTechnologies
-        ? JSON.parse(interestedTechnologies)
-        : [],
-      resume: resumeUrl,
+      interestedTechnologies: techArray,
+      resumeUrl,
       createdAt: new Date()
-    });
+    };
+
+    // ✅ Save to Firestore
+    const docRef = await db.collection("students").add(studentData);
 
     res.status(201).json({
       message: "Student registered successfully",
-      id: studentRef.id
+      id: docRef.id,
+      data: studentData
     });
 
   } catch (error) {
+    console.error("Error registering student:", error);
     res.status(500).json({ error: error.message });
   }
 });
